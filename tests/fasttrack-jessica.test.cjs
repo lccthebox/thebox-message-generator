@@ -35,4 +35,3 @@ assert.equal(context.calc(byKey('ft2'), {acad:24, stud:8}, {teacherKey:'jessicaW
 assert.equal(context.calc(byKey('ft4'), {acad:24, stud:16}, {teacherKey:'jessicaW3'}).payTotal, 659000);
 
 console.log('PASS: Jessica weekly variants appear in fast-track messaging and use 8/16 or 12/24 pricing');
-
