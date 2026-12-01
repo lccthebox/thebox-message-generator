@@ -647,6 +647,8 @@
                   <select id="ftFeeTeacher">
                     <option value="normal">일반 (설린/라일리/제인/티나/다이애나/주디)</option>
                     <option value="courtney">코트니 Go-to영어</option>
+                    <option value="jessicaW2">제시카 탄탄영어 (주2회)</option>
+                    <option value="jessicaW3">제시카 탄탄영어 (주3회)</option>
                   </select>
                 </div>
                 <div class="divider" style="grid-column:1/3;margin:4px 0;"></div>
@@ -1147,7 +1149,22 @@ const ACADEMY_COURSES = [
   '[특강]',
 ];
 const TREND_OPIC_COURSE = '티나 트렌드 오픽';
-const ACADEMY_COURSES_FT = ACADEMY_COURSES.filter(c => c !== '제임스 진짜영어' && c !== '조이 미디어영어' && c !== '제시카 탄탄영어' && c !== '티나 트렌드 오픽' && c !== '[특강]');
+const ACADEMY_COURSES_FT = [
+  ...ACADEMY_COURSES.filter(c => c !== '제임스 진짜영어' && c !== '조이 미디어영어' && c !== '제시카 탄탄영어' && c !== '티나 트렌드 오픽' && c !== '[특강]'),
+  '제시카 탄탄영어 (주2회)',
+  '제시카 탄탄영어 (주3회)',
+];
+const FT_COURSE_BASE = {
+  '제시카 탄탄영어 (주2회)': '제시카 탄탄영어',
+  '제시카 탄탄영어 (주3회)': '제시카 탄탄영어',
+};
+function getFtBaseCourse(course) { return FT_COURSE_BASE[course] || course; }
+function getFtTeacherKey(course) {
+  if(course === '코트니 Go-to영어') return 'courtney';
+  if(course === '제시카 탄탄영어 (주2회)') return 'jessicaW2';
+  if(course === '제시카 탄탄영어 (주3회)') return 'jessicaW3';
+  return 'normal';
+}
 function getAcademyPlanOptions(course) {
   if(course === '제시카 탄탄영어') return [['12','주3회 · 1달 (12회)'],['24','주3회 · 2달 (24회)'],['8','주2회 · 1달 (8회)'],['16','주2회 · 2달 (16회)']];
   if(course === '티나 트렌드 오픽') return [['8','1개월 (8회)']];
@@ -1398,12 +1415,13 @@ function renderTypeChips(){
       if(msgState.type==='audit'){const c=msgState.fields.course||ACADEMY_COURSES[0];msgState.fields.course=c;msgState.fields.loc=(LOCATIONS[c]||[''])[0];const ct2=COURSE_TIMES[c];if(ct2&&ct2.length>0&&!ct2.includes(msgState.fields.time))msgState.fields.time=ct2[0];msgState.fields.auditFeeStatus='paid';}
       if(msgState.type==='fasttrack'){
         msgState.fields.course=ACADEMY_COURSES_FT[0];
-        msgState.fields.loc=(LOCATIONS[ACADEMY_COURSES_FT[0]]||[''])[0];
-        const ftTimes=COURSE_TIMES[ACADEMY_COURSES_FT[0]];
+        const ftBaseCourse=getFtBaseCourse(ACADEMY_COURSES_FT[0]);
+        msgState.fields.loc=(LOCATIONS[ftBaseCourse]||[''])[0];
+        const ftTimes=COURSE_TIMES[ftBaseCourse];
         if(ftTimes&&ftTimes.length>0&&!ftTimes.includes(msgState.fields.time))msgState.fields.time=ftTimes[0];
         msgState.fields.ftPkgKey='ft2';
         msgState.fields.ftSessions={};
-        FT_PACKAGES[0].parts.forEach(p=>{ msgState.fields.ftSessions[p.id]=p.baseN; });
+        getFtAdjustedParts(FT_PACKAGES[0], getFtTeacherKey(msgState.fields.course)).forEach(p=>{ msgState.fields.ftSessions[p.id]=p.baseN; });
         msgState.fields.ftAmount=moneyFmt(FT_PACKAGES[0].baseTotal);
       }
       renderSections(); renderFields(); renderPreview();
@@ -1710,8 +1728,9 @@ function renderFields(){
     s.addEventListener('change',()=>{
       const previousCourse=msgState.fields.course;
       msgState.fields.course=s.value;
-      msgState.fields.loc=(LOCATIONS[s.value]||[])[0]||'';
-      const validPlans = getAcademyPlanOptions(s.value).map(([value])=>value);
+      const selectedBaseCourse=msgState.type==='fasttrack' ? getFtBaseCourse(s.value) : s.value;
+      msgState.fields.loc=(LOCATIONS[selectedBaseCourse]||[])[0]||'';
+      const validPlans = getAcademyPlanOptions(selectedBaseCourse).map(([value])=>value);
       if(s.value==='제시카 탄탄영어' && previousCourse!==s.value){
         msgState.fields.acadPlan=validPlans[0];
         msgState.fields.acadCustomN=Number(validPlans[0]);
@@ -1720,19 +1739,24 @@ function renderFields(){
         msgState.fields.acadCustomN=Number(validPlans[0]);
       }
       // 현재 시간이 새 강좌 목록에 없을 때만 초기화
-      const ct = COURSE_TIMES[s.value];
+      const ct = COURSE_TIMES[selectedBaseCourse];
       if(ct && ct.length>0 && !ct.includes(msgState.fields.time)){
         msgState.fields.time = ct[0];
       } else if(ct && ct.length===0){
         // 직접입력 강좌는 기존 시간 유지
       }
-      msgState.fields.amountAcademy=(msgState.type==='academyResit')?(DEFAULT_PRICE_TEXT.academyResit[s.value]||''):(DEFAULT_PRICE_TEXT.academy[s.value]||'');
+      if(msgState.type==='fasttrack'){
+        const pkg=FT_PACKAGES.find(p=>p.key===msgState.fields.ftPkgKey)||FT_PACKAGES[0];
+        msgState.fields.ftSessions={};
+        getFtAdjustedParts(pkg,getFtTeacherKey(s.value)).forEach(p=>{msgState.fields.ftSessions[p.id]=p.baseN;});
+      }
+      msgState.fields.amountAcademy=(msgState.type==='academyResit')?(DEFAULT_PRICE_TEXT.academyResit[selectedBaseCourse]||''):(DEFAULT_PRICE_TEXT.academy[selectedBaseCourse]||'');
       renderFields();renderPreview();
     });
     addRow('강좌명',s);
   }
   if(fieldVisible('loc')){
-    const locList = LOCATIONS[msgState.fields.course] || [];
+    const locList = LOCATIONS[msgState.type==='fasttrack' ? getFtBaseCourse(msgState.fields.course) : msgState.fields.course] || [];
     if(locList.length > 0){
       const curLoc = locList.includes(msgState.fields.loc) ? msgState.fields.loc : locList[0];
       msgState.fields.loc = curLoc;
@@ -1843,21 +1867,22 @@ function renderFields(){
     // 패키지 선택
     const pkgNames = FT_PACKAGES.map(p=>p.label);
     const curPkg = FT_PACKAGES.find(p=>p.key===msgState.fields.ftPkgKey) || FT_PACKAGES[0];
+    const ftTeacherKey = getFtTeacherKey(msgState.fields.course);
+    const curParts = getFtAdjustedParts(curPkg, ftTeacherKey);
     const s = mkSelect(pkgNames, curPkg.label);
 
     // 회차 입력값 초기화 (패키지별 기본값)
     if(!msgState.fields.ftSessions) msgState.fields.ftSessions = {};
-    curPkg.parts.forEach(p => {
+    curParts.forEach(p => {
       if(msgState.fields.ftSessions[p.id] === undefined) msgState.fields.ftSessions[p.id] = p.baseN;
     });
 
     // 금액 자동 계산 함수
     function calcFtAmount() {
       const pkg = FT_PACKAGES.find(p=>p.key===msgState.fields.ftPkgKey) || FT_PACKAGES[0];
-      const isCourtney = ['ft2','ft3','ft4'].includes(pkg.key) && msgState.fields.course === '코트니 Go-to영어';
       const result = ftCommonCalc(pkg, msgState.fields.ftSessions||{}, {
         isResit:   msgState.fields.ftResit,
-        isCourtney,
+        teacherKey: getFtTeacherKey(msgState.fields.course),
         discFriend: msgState.fields.discFriend,
         discReview: msgState.fields.discReview,
         discOther:  msgState.fields.discOther ? (msgState.fields.discOtherAmt||0) : 0,
@@ -1870,7 +1895,7 @@ function renderFields(){
       if(found){
         msgState.fields.ftPkgKey = found.key;
         msgState.fields.ftSessions = {};
-        found.parts.forEach(p => { msgState.fields.ftSessions[p.id] = p.baseN; });
+        getFtAdjustedParts(found, getFtTeacherKey(msgState.fields.course)).forEach(p => { msgState.fields.ftSessions[p.id] = p.baseN; });
         msgState.fields.ftAmount = moneyFmt(calcFtAmount());
       }
       renderFields(); renderPreview();
@@ -1895,7 +1920,7 @@ function renderFields(){
     fieldsWrap.appendChild(divRow);
 
     // 각 파트별 회차 입력
-    curPkg.parts.forEach(part => {
+    curParts.forEach(part => {
       const n = msgState.fields.ftSessions[part.id] ?? part.baseN;
       const inp = mkInput('number', n, {min:0});
       inp.style.width = '90px';
@@ -2165,10 +2190,9 @@ function renderPreview(){
     if(msgState.sections.has('ftEnroll'))parts.push(applyVars(BLOCKS.ftEnrollBlock,{date,time,ftCourse:String(msgState.fields.course||'').trim(),loc:String(msgState.fields.loc||'').trim()}));
     if(msgState.sections.has('pay')){
       const pkg = FT_PACKAGES.find(p=>p.key===msgState.fields.ftPkgKey) || FT_PACKAGES[0];
-      const isCourtney = ['ft2','ft3','ft4'].includes(pkg.key) && msgState.fields.course === '코트니 Go-to영어';
       const result = ftCommonCalc(pkg, msgState.fields.ftSessions||{}, {
         isResit:   msgState.fields.ftResit,
-        isCourtney,
+        teacherKey: getFtTeacherKey(msgState.fields.course),
         discFriend: msgState.fields.discFriend,
         discReview: msgState.fields.discReview,
         discOther:  msgState.fields.discOther ? (msgState.fields.discOtherAmt||0) : 0,
@@ -2327,20 +2351,33 @@ document.getElementById('btnResetMsg').addEventListener('click',()=>{const today
 // 코트니 추가금: 8회 +20,000 / 16회 +40,000
 const FT_COURTNEY_EXTRA = { 8: 20000, 16: 40000 };
 // 재수강 시 아카데미 부분 할인액 (8회 -5000, 16회 -10000)
-const FT_RESIT_DISCOUNT = { 8: 5000, 16: 10000 };
+const FT_RESIT_DISCOUNT = { 8: 5000, 12: 5000, 16: 10000, 24: 10000 };
+
+function getFtAdjustedPart(pkg, part, teacherKey='normal') {
+  if(part.id !== 'acad' || teacherKey !== 'jessicaW3') return {...part};
+  const isOneMonth = pkg.key === 'ft3';
+  const baseN = isOneMonth ? 12 : 24;
+  const price = isOneMonth ? 240000 : 420000;
+  return {...part, baseN, basePrice:price, listPrice:price, unitPrice:price/baseN};
+}
+
+function getFtAdjustedParts(pkg, teacherKey='normal') {
+  return pkg.parts.map(part => getFtAdjustedPart(pkg, part, teacherKey));
+}
 
 /**
  * 패스트트랙 공통 계산 함수
  * @param {object} pkg - FT_PACKAGES 항목
  * @param {object} sessions - { acad:N, stud:N, kor:N, nat:N }
- * @param {object} opts - { isResit, isCourtney, discFriend, discReview, discOther }
+ * @param {object} opts - { isResit, teacherKey, discFriend, discReview, discOther }
  * @returns {object} { acadAmt, studAmt, total, payTotal, breakdown }
  */
 function ftCommonCalc(pkg, sessions, opts={}) {
-  const { isResit=false, isCourtney=false, discFriend=false, discReview=false, discOther=0 } = opts;
+  const { isResit=false, teacherKey='normal', discFriend=false, discReview=false, discOther=0 } = opts;
+  const isCourtney = teacherKey === 'courtney';
   const isMix = ['ft2','ft3','ft4'].includes(pkg.key);
 
-  const breakdown = pkg.parts.map(p => {
+  const breakdown = getFtAdjustedParts(pkg, teacherKey).map(p => {
     const n = sessions[p.id] ?? p.baseN;
     const isAcad = p.id==='acad' || p.id==='kor';
     const isStud = p.id==='stud';
@@ -2386,6 +2423,10 @@ function ftFeeGetCourtneySurcharge(pkg) {
   return FT_COURTNEY_EXTRA[acadPart.baseN] || 0;
 }
 
+function ftFeeTeacherKey() {
+  return document.getElementById('ftFeeTeacher')?.value || 'normal';
+}
+
 /* =========================================================
    (B) 수강료 계산기
 ========================================================= */
@@ -2409,24 +2450,26 @@ function ftFeeCalc() {
   const pkgSel = document.getElementById('ftFeePkg');
   const pkg = FT_PACKAGES.find(p=>p.label===pkgSel.value) || FT_PACKAGES[0];
   const isMix = ['ft2','ft3','ft4'].includes(pkg.key);
+  const teacherKey = ftFeeTeacherKey();
+  const adjustedParts = getFtAdjustedParts(pkg, teacherKey);
 
   const acadN = Number(document.getElementById('ftFeeAcadN').value||0);
   const studN = isMix ? Number(document.getElementById('ftFeeStudN').value||0) : null;
 
-  const acadPart = pkg.parts.find(p=>p.id==='acad'||p.id==='kor');
-  const studPart = pkg.parts.find(p=>p.id==='stud'||p.id==='nat');
+  const acadPart = adjustedParts.find(p=>p.id==='acad'||p.id==='kor');
+  const studPart = adjustedParts.find(p=>p.id==='stud'||p.id==='nat');
   const sessions = {};
   if(acadPart) sessions[acadPart.id] = acadN;
   if(studPart && studN !== null) sessions[studPart.id] = studN;
 
   const isResit    = document.getElementById('ftFeePayType')?.value === 'resit';
-  const isCourtney = document.getElementById('ftFeeTeacher')?.value === 'courtney' && isMix;
+  const isCourtney = teacherKey === 'courtney' && isMix;
   const discFriend = document.getElementById('ftFeeDiscFriend')?.checked || false;
   const discReview = document.getElementById('ftFeeDiscReview')?.checked || false;
   const discOtherOn = document.getElementById('ftFeeDiscOtherOn')?.checked || false;
   const discOther  = discOtherOn ? Number(document.getElementById('ftFeeDiscOtherAmt')?.value||0) : 0;
 
-  const result = ftCommonCalc(pkg, sessions, { isResit, isCourtney, discFriend, discReview, discOther });
+  const result = ftCommonCalc(pkg, sessions, { isResit, teacherKey, discFriend, discReview, discOther });
 
   // 힌트 업데이트
   result.breakdown.forEach(b => {
@@ -2445,6 +2488,8 @@ function ftFeeCalc() {
   lines2.push(`- 패키지: ${pkg.label}`);
   lines2.push(`- 결제 타입: ${isResit?'재수강':'신규/복귀'}`);
   if(isCourtney) lines2.push(`  ※ 코트니 Go-to영어 적용`);
+  if(teacherKey==='jessicaW2') lines2.push(`  ※ 제시카 탄탄영어 주2회 적용`);
+  if(teacherKey==='jessicaW3') lines2.push(`  ※ 제시카 탄탄영어 주3회 적용`);
   lines2.push('');
 
   result.breakdown.forEach(b => {
@@ -2488,12 +2533,16 @@ function ftFeeUpdateUI() {
   const pkg = FT_PACKAGES.find(p=>p.label===pkgSel.value) || FT_PACKAGES[0];
   const isMix = ['ft2','ft3','ft4'].includes(pkg.key);
   const isDouble = ['ft5','ft6'].includes(pkg.key);
+  const teacherSelect = document.getElementById('ftFeeTeacher');
+  if(!isMix) teacherSelect.value = 'normal';
+  const teacherKey = ftFeeTeacherKey();
+  const adjustedParts = getFtAdjustedParts(pkg, teacherKey);
 
-  const acadPart = pkg.parts.find(p=>p.id==='acad'||p.id==='kor');
-  const studPart = pkg.parts.find(p=>p.id==='stud'||p.id==='nat');
+  const acadPart = adjustedParts.find(p=>p.id==='acad'||p.id==='kor');
+  const studPart = adjustedParts.find(p=>p.id==='stud'||p.id==='nat');
 
   // 코트니 옵션 표시/숨김 (1~4번만)
-  document.getElementById('ftFeeTeacher').closest('.form-row').style.display = isMix ? '' : 'none';
+  teacherSelect.closest('.form-row').style.display = isMix ? '' : 'none';
 
   // 아카데미 회차
   if(acadPart) {
@@ -2538,12 +2587,7 @@ feeEls.cat.addEventListener('change', () => {
 
 // 패스트트랙 이벤트
 document.getElementById('ftFeePkg').addEventListener('change', ftFeeUpdateUI);
-document.getElementById('ftFeeTeacher').addEventListener('change', () => {
-  const pkg = FT_PACKAGES.find(p=>p.label===document.getElementById('ftFeePkg').value)||FT_PACKAGES[0];
-  const acadPart = pkg.parts.find(p=>p.id==='acad');
-  if(acadPart) document.getElementById('ftFeeAcadHint').textContent = `기준 ${acadPart.baseN}회 / ${moneyFmt(acadPart.basePrice + ftFeeGetCourtneySurcharge(pkg))}원`;
-  ftFeeCalc();
-});
+document.getElementById('ftFeeTeacher').addEventListener('change', ftFeeUpdateUI);
 document.getElementById('ftFeeAcadN').addEventListener('input', ftFeeCalc);
 document.getElementById('ftFeeStudN').addEventListener('input', ftFeeCalc);
 document.getElementById('ftFeePayType').addEventListener('change', ftFeeCalc);
