@@ -728,6 +728,13 @@
           <div class="card-body">
             <div class="form-rows" style="gap:16px;">
               <div class="form-row">
+                <div class="form-label">금액 기준</div>
+                <select id="rfPriceYear">
+                  <option value="2026">2026년 금액 (12/31까지 결제)</option>
+                  <option value="2027">2027년 금액 (1/1부터 결제)</option>
+                </select>
+              </div>
+              <div class="form-row">
                 <div class="form-label">구분</div>
                 <select id="rfCat">
                   <option value="academy">아카데미</option>
@@ -1027,6 +1034,66 @@ function getKoreanWeekday(d){
   });
 })();
 
+// ── 2027 아카데미 수강료 조정 ──
+// 2027-01-01(한국 시간)부터 1개월·1과목당 +10,000원. 아래 금액표들은 2026년 금액 그대로 두고,
+// 화면을 그리기 직전 applyAcad2027Prices()가 2027년이면 금액을 더한다.
+// 주소에 ?priceYear=2026 또는 ?priceYear=2027을 붙이면 그 해 금액으로 계산한다(12월에 미리 낸 결제 환불 등).
+const ACAD_PRICE_2027_START = '2027-01-01';
+function getAcadPriceYear(now = new Date(), search = (typeof location !== 'undefined' ? location.search : '')) {
+  const forced = new URLSearchParams(search || '').get('priceYear');
+  if(forced === '2026' || forced === '2027') return Number(forced);
+  const kstDate = new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  return kstDate >= ACAD_PRICE_2027_START ? 2027 : 2026;
+}
+const ACAD_PRICE_YEAR = getAcadPriceYear();
+// 기준 회차별 인상액: 8회·12회 = 1개월, 16회 = 2개월 또는 2과목, 24회 = 제시카 주3회 2개월(+2만) / 코트니 4달(+4만)
+// 트렌드 오픽 재수강(50%)은 인상액도 절반
+function acad2027Increase(groupKey, sessions, halfPrice = false) {
+  let amount = 0;
+  if(sessions === 8 || sessions === 12) amount = 10000;
+  else if(sessions === 16) amount = 20000;
+  else if(sessions === 24) amount = groupKey === 'courtney' ? 40000 : 20000;
+  return halfPrice ? amount / 2 : amount;
+}
+function applyAcad2027Prices() {
+  if(ACAD_PRICE_YEAR < 2027) return;
+  // 메시지 금액 계산
+  Object.entries(ACAD_PRICES).forEach(([groupKey, prices]) => {
+    Object.keys(prices).forEach(key => {
+      const m = key.match(/^(new|resit)(\d+)$/);
+      if(m) prices[key] += acad2027Increase(groupKey, Number(m[2]), groupKey === 'trendOpic' && m[1] === 'resit');
+    });
+  });
+  // 패스트트랙 묶음: 아카데미 부분(아카데미·한국인T·원어민T)만. 스터디 부분은 그대로.
+  FT_PACKAGES.forEach(pkg => {
+    let added = 0;
+    pkg.parts.forEach(part => {
+      if(!['acad', 'kor', 'nat'].includes(part.id)) return;
+      const inc = acad2027Increase('normal', part.baseN);
+      part.basePrice += inc; part.listPrice += inc; part.unitPrice = part.basePrice / part.baseN;
+      added += inc;
+    });
+    pkg.baseTotal += added;
+  });
+  Object.keys(FT_JESSICA_W3_PRICES).forEach(n => { FT_JESSICA_W3_PRICES[n] += acad2027Increase('jessica', Number(n)); });
+  // 수강료 계산기: 금액과 상품 이름 속 금액을 같이 바꾼다.
+  Object.entries(FEE_TABLE.academy).forEach(([groupKey, group]) => {
+    ['new', 'resit'].forEach(payType => (group[payType] || []).forEach(item => {
+      const inc = acad2027Increase(groupKey, item.baseSessions, groupKey === 'trendOpic' && payType === 'resit');
+      if(!inc) return;
+      const oldText = item.baseAmount.toLocaleString('en-US');
+      item.baseAmount += inc;
+      item.label = item.label.replace(oldText, item.baseAmount.toLocaleString('en-US'));
+    }));
+  });
+  // 환불 계산기 (2026년에 낸 결제는 환불 탭 '금액 기준'에서 2026년을 고른다)
+  Object.entries(RF_PRICES.academy).forEach(([groupKey, group]) => {
+    ['new', 'resit'].forEach(payType => Object.keys(group[payType] || {}).forEach(key => {
+      group[payType][key] += acad2027Increase(groupKey, Number(key.slice(1)), groupKey === 'trendOpic' && payType === 'resit');
+    }));
+  });
+}
+
 // ── 아카데미 메시지 금액 계산 헬퍼 ──
 const ACAD_PRICES = {
   // 강의별 8회/16회 신규 & 재수강 금액 (FEE_TABLE과 동기화)
@@ -1260,6 +1327,36 @@ const DEFAULT_PRICE_TEXT = {
       '16회 277,000원 (최대 사용기간 3개월)\n48회 657,000원 (최대 사용기간 9개월)',
   },
 };
+if(ACAD_PRICE_YEAR >= 2027) {
+  Object.assign(DEFAULT_PRICE_TEXT.academy, {
+    '설린 도전영어': '1개월(8회) - 18만원 / 2개월(16회) - 32만원',
+    '라일리 Right 영어': '1개월(8회) - 18만원 / 2개월(16회) - 32만원',
+    '제인 제일영어': '1개월(8회) - 18만원 / 2개월(16회) - 32만원',
+    '티나 트렌디영어': '1개월(8회) - 18만원 / 2개월(16회) - 32만원',
+    '다이애나 바로영어': '1개월(8회) - 18만원 / 2개월(16회) - 32만원',
+    '제임스 진짜영어': '1개월(8회) - 20만원 / 2개월(16회) - 34만원',
+    '조이 미디어영어': '1개월(8회) - 19만원 / 2개월(16회) - 33만원',
+    '코트니 Go-to영어': '1개월(8회) - 20만원 / 2개월(16회) - 36만원 / 4달(24회) - 636,000원',
+    '주디 Judy영어': '1개월(8회) - 18만원 / 2개월(16회) - 32만원',
+    '짜이뤼 중국어': '1개월(8회) - 16만원 / 2개월(16회) - 30만원',
+    '제시카 탄탄영어': '주2회: 1개월(8회) - 18만원 / 2개월(16회) - 32만원\n주3회: 1개월(12회) - 25만원 / 2개월(24회) - 44만원',
+    '티나 트렌드 오픽': '1개월(8회) - 24.5만원',
+  });
+  Object.assign(DEFAULT_PRICE_TEXT.academyResit, {
+    '설린 도전영어': '1개월(8회) - 17.5만원 / 2개월(16회) - 31만원',
+    '라일리 Right 영어': '1개월(8회) - 17.5만원 / 2개월(16회) - 31만원',
+    '제인 제일영어': '1개월(8회) - 17.5만원 / 2개월(16회) - 31만원',
+    '티나 트렌디영어': '1개월(8회) - 17.5만원 / 2개월(16회) - 31만원',
+    '다이애나 바로영어': '1개월(8회) - 17.5만원 / 2개월(16회) - 31만원',
+    '제임스 진짜영어': '1개월(8회) - 19.5만원 / 2개월(16회) - 33만원',
+    '조이 미디어영어': '1개월(8회) - 18.5만원 / 2개월(16회) - 32만원',
+    '코트니 Go-to영어': '1개월(8회) - 19.5만원 / 2개월(16회) - 35만원 / 4달(24회) - 616,000원',
+    '주디 Judy영어': '1개월(8회) - 17.5만원 / 2개월(16회) - 31만원',
+    '짜이뤼 중국어': '1개월(8회) - 15.5만원 / 2개월(16회) - 29만원',
+    '제시카 탄탄영어': '주2회: 1개월(8회) - 17.5만원 / 2개월(16회) - 31만원\n주3회: 1개월(12회) - 24.5만원 / 2개월(24회) - 43만원',
+    '티나 트렌드 오픽': 'IH 미달 후 다음 달 재수강 50% 할인 - 12.25만원',
+  });
+}
 const DEFAULT_SECTIONS_BY_TYPE = {
   consult: [],
   audit: ['auditInfo','auditFee','schedule'],
@@ -2353,11 +2450,14 @@ const FT_COURTNEY_EXTRA = { 8: 20000, 16: 40000 };
 // 재수강 시 아카데미 부분 할인액 (8회 -5000, 16회 -10000)
 const FT_RESIT_DISCOUNT = { 8: 5000, 12: 5000, 16: 10000, 24: 10000 };
 
+// 제시카 주3회 아카데미 부분 금액 (회차: 금액)
+const FT_JESSICA_W3_PRICES = { 12: 240000, 24: 420000 };
+
 function getFtAdjustedPart(pkg, part, teacherKey='normal') {
   if(part.id !== 'acad' || teacherKey !== 'jessicaW3') return {...part};
   const isOneMonth = pkg.key === 'ft3';
   const baseN = isOneMonth ? 12 : 24;
-  const price = isOneMonth ? 240000 : 420000;
+  const price = FT_JESSICA_W3_PRICES[baseN];
   return {...part, baseN, basePrice:price, listPrice:price, unitPrice:price/baseN};
 }
 
@@ -2840,6 +2940,7 @@ document.getElementById('btnResetIR').addEventListener('click',()=>{setMoneyInpu
 /* =========================================================
    초기화 실행
 ========================================================= */
+applyAcad2027Prices();
 initMsg();
 ftFeeInitPkg(); // 패스트트랙 패키지 옵션 미리 채우기 (feeGroupOptions 전에)
 feeEls.cat.value = 'academy'; // 초기값 명시
@@ -2982,6 +3083,20 @@ irPopulateCourses(); irSetDefaultDates(); irApplyCourse();
 bindMoneyInput(irEls.paid);
 bindMoneyInput(irEls.baseCost,{allowEmpty:true});
 irUpdate();
+
+// ── 환불 탭 '금액 기준' 선택 ──
+(function(){
+  const sel = document.getElementById('rfPriceYear');
+  if(!sel) return;
+  sel.value = String(ACAD_PRICE_YEAR);
+  sel.addEventListener('change', () => {
+    const url = new URL(location.href);
+    url.searchParams.set('priceYear', sel.value);
+    url.hash = 'refund';
+    location.href = url.toString();
+  });
+  if(location.hash === '#refund') document.querySelector('.tabbtn[data-tab="refund"]')?.click();
+})();
 </script>
 </body>
 </html>
