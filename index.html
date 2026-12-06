@@ -730,8 +730,8 @@
               <div class="form-row">
                 <div class="form-label">금액 기준</div>
                 <select id="rfPriceYear">
-                  <option value="2026">2026년 금액 (12/31까지 결제)</option>
-                  <option value="2027">2027년 금액 (1/1부터 결제)</option>
+                  <option value="2026">기존 금액 (12/10까지 결제)</option>
+                  <option value="2027">새 금액 (12/11부터 결제)</option>
                 </select>
               </div>
               <div class="form-row">
@@ -1035,10 +1035,11 @@ function getKoreanWeekday(d){
 })();
 
 // ── 2027 아카데미 수강료 조정 ──
-// 2027-01-01(한국 시간)부터 1개월·1과목당 +10,000원. 아래 금액표들은 2026년 금액 그대로 두고,
+// 2027년 1월 수업부터 1개월·1과목당 +10,000원. 12/10까지 결제하면 기존 금액이라,
+// 금액은 2026-12-11(한국 시간) 결제부터 바뀐다. 아래 금액표들은 2026년 금액 그대로 두고,
 // 화면을 그리기 직전 applyAcad2027Prices()가 2027년이면 금액을 더한다.
 // 주소에 ?priceYear=2026 또는 ?priceYear=2027을 붙이면 그 해 금액으로 계산한다(12월에 미리 낸 결제 환불 등).
-const ACAD_PRICE_2027_START = '2027-01-01';
+const ACAD_PRICE_2027_START = '2026-12-11';
 function getAcadPriceYear(now = new Date(), search = (typeof location !== 'undefined' ? location.search : '')) {
   const forced = new URLSearchParams(search || '').get('priceYear');
   if(forced === '2026' || forced === '2027') return Number(forced);
