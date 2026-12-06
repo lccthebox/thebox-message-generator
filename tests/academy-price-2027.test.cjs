@@ -1,4 +1,4 @@
-// 2027 아카데미 수강료 조정: 2026-12-31까지는 기존 금액, 2027-01-01(한국 시간)부터 1개월·1과목당 +10,000원.
+// 2027 아카데미 수강료 조정: 2026-12-10까지 결제는 기존 금액, 2026-12-11(한국 시간) 결제부터 1개월·1과목당 +10,000원.
 // 실행: node tests/academy-price-2027.test.cjs [index.html]
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -32,10 +32,10 @@ function load(search) {
   return context.t;
 }
 
-// 바뀌는 날짜: 한국 시간 2027-01-01 00:00
+// 바뀌는 날짜: 한국 시간 2026-12-11 00:00
 const y = load('').getYear;
-assert.equal(y(new Date('2026-12-31T14:59:59Z'), ''), 2026, '한국 시간 12/31 23:59:59는 2026년 금액');
-assert.equal(y(new Date('2026-12-31T15:00:00Z'), ''), 2027, '한국 시간 1/1 00:00부터 2027년 금액');
+assert.equal(y(new Date('2026-12-10T14:59:59Z'), ''), 2026, '한국 시간 12/10 23:59:59는 기존 금액');
+assert.equal(y(new Date('2026-12-10T15:00:00Z'), ''), 2027, '한국 시간 12/11 00:00부터 새 금액');
 assert.equal(y(new Date('2027-03-01T00:00:00Z'), '?priceYear=2026'), 2026, '주소로 2026년 금액 고정');
 assert.equal(y(new Date('2026-12-06T00:00:00Z'), '?priceYear=2027'), 2027, '주소로 2027년 금액 미리 보기');
 
@@ -100,4 +100,4 @@ assert.equal(neu.rf.academy.jessica.resit.p24, 430000);
 assert.equal(neu.rf.academy.trendOpic.resit.p16, 245000);
 assert.equal(neu.rf.study.only.new.p48, 657000, '스터디 환불 금액은 그대로');
 
-console.log('PASS: 2027 academy prices switch at KST 2027-01-01 (+10,000 per month/subject), study prices unchanged, priceYear override works');
+console.log('PASS: 2027 academy prices switch at KST 2026-12-11 (+10,000 per month/subject), study prices unchanged, priceYear override works');
