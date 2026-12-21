@@ -1149,6 +1149,7 @@ const STUDY_PLANS = [
   { key:'48',  label:'48회', price:657000, note:'총 48회, 9개월 내 사용' },
   { key:'custom', label:'기타 횟수', price:277000, note:'277,000원 기준 N/16 계산' },
 ];
+// 기존 계약의 결제 기본값과 전환 혜택 기준. 신규 판매가와 별도로 유지한다.
 const STUDY_CONVERSION_CURRENT = {
   16: 277000,
   32: 494000,
@@ -1167,7 +1168,7 @@ function calcStudyConversion(currentSessions, targetSessions, paidAmount) {
     payment,
     months: Math.round(addedSessions / 16 * 3),
     unitPrice: addedSessions > 0 ? Math.round(payment / addedSessions) : 0,
-    savings: Math.max(0, targetSessions / 16 * STUDY_PLANS[0].price - targetPrice),
+    savings: Math.max(0, targetSessions / 16 * STUDY_CONVERSION_CURRENT[16] - targetPrice),
   };
 }
 function calcStudyMsgAmount(plan, customN) {
