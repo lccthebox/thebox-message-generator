@@ -53,7 +53,7 @@ assert.equal(old.packages.find(p => p.key === 'ft3').baseTotal, 288500);
 const expected = {
   groupA:    { new8:180000, new16:320000, resit8:175000, resit16:310000 },
   zhaili:    { new8:170000, new16:300000, resit8:165000, resit16:290000 }, // 1개월만 +2만 (2026-12-23)
-  james:     { new8:200000, new16:340000, resit8:195000, resit16:330000 },
+  james:     { new8:200000, new16:330000, resit8:195000, resit16:320000 }, // 16회는 +1만 (2026-12-30)
   chris:     { new8:190000, new16:330000, resit8:185000, resit16:320000 },
   courtney:  { new8:200000, new16:360000, new24:636000, resit8:195000, resit16:350000, resit24:616000 },
   jessica:   { new8:180000, new16:320000, resit8:175000, resit16:310000, new12:250000, new24:440000, resit12:245000, resit24:430000 },
@@ -67,6 +67,9 @@ assert.equal(neu.calcMsg('코트니 Go-to영어', true, 24, 24).listAmt, 616000)
 const man = n => (n / 10000).toString() + '만원';
 assert(neu.text.academy['설린 도전영어'].includes(man(expected.groupA.new8)) && neu.text.academy['설린 도전영어'].includes(man(expected.groupA.new16)));
 assert(neu.text.academyResit['제임스 진짜영어'].includes(man(expected.james.resit8)) && neu.text.academyResit['제임스 진짜영어'].includes(man(expected.james.resit16)));
+assert.equal(neu.text.academy['제임스 진짜영어'], '1개월(8회) - 20만원 / 2개월(16회) - 33만원');
+assert.equal(neu.calcMsg('제임스 진짜영어', false, 16, 16).listAmt, 330000);
+assert.equal(neu.calcMsg('제임스 진짜영어', true, 16, 16).listAmt, 320000);
 assert.equal(neu.text.academy['짜이뤼 중국어'], '1개월(8회) - 17만원 / 2개월(16회) - 30만원');
 assert.equal(neu.text.academyResit['짜이뤼 중국어'], '1개월(8회) - 16.5만원 / 2개월(16회) - 29만원');
 assert(old.text.academy['짜이뤼 중국어'].includes('15만원'), '2026년 짜이뤼 문구는 그대로');
@@ -96,12 +99,15 @@ assert.equal(feeItem('zhaili', 'new', 'm1').label, '1개월 (170,000 / 기준 8)
 assert.equal(feeItem('zhaili', 'resit', 'm1').label, '1개월 (165,000 / 기준 8)');
 assert.equal(feeItem('zhaili', 'new', 'm2').baseAmount, 300000);
 assert.equal(feeItem('zhaili', 'resit', 'm2').baseAmount, 290000);
-assert.equal(feeItem('james', 'new', 'w4').label, '주4회 (340,000 / 기준 16)');
+assert.equal(feeItem('james', 'new', 'w4').label, '주4회 (330,000 / 기준 16)');
+assert.equal(feeItem('james', 'resit', 'w4').label, '주4회 (320,000 / 기준 16)');
 assert.equal(feeItem('courtney', 'new', 'm4').baseAmount, 636000);
 assert.equal(feeItem('trendOpic', 'resit', 'm1').label, 'IH 미달 재수강 50% (122,500원)');
 assert.equal(neu.fee.study.only.new.find(x => x.key === '16').baseAmount, 277000, '스터디는 그대로');
 
 // 환불 계산기
+assert.equal(neu.rf.academy.james.new.p16, 330000);
+assert.equal(neu.rf.academy.james.resit.p16, 320000);
 assert.equal(neu.rf.academy.groupA.new.p8, 180000);
 assert.equal(neu.rf.academy.jessica.resit.p24, 430000);
 assert.equal(neu.rf.academy.trendOpic.resit.p16, 245000);
